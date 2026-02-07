@@ -1,0 +1,1877 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mexico Supply Chain Analytics Dashboard</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #0a0e27;
+            color: #e0e0e0;
+            overflow-x: hidden;
+        }
+
+        .dashboard-container {
+            max-width: 100%;
+            margin: 0;
+            padding: 0;
+        }
+
+        /* Header Styling */
+        .dashboard-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 30px 40px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+        }
+
+        .header-content {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 20px;
+        }
+
+        .header-title {
+            flex: 1;
+        }
+
+        .header-title h1 {
+            font-size: 2.5em;
+            margin-bottom: 5px;
+            color: white;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+        }
+
+        .header-title p {
+            font-size: 1.1em;
+            opacity: 0.95;
+            color: #f0f0f0;
+        }
+
+        .product-selector {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .product-btn {
+            padding: 12px 24px;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            border-radius: 25px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: 600;
+            font-size: 16px;
+            backdrop-filter: blur(10px);
+        }
+
+        .product-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(255, 255, 255, 0.2);
+        }
+
+        .product-btn.active {
+            background: white;
+            color: #667eea;
+            border-color: white;
+            box-shadow: 0 5px 15px rgba(255, 255, 255, 0.3);
+        }
+
+        /* KPI Cards */
+        .kpi-section {
+            padding: 30px 40px;
+            background: linear-gradient(180deg, #0a0e27 0%, #1a1e3e 100%);
+        }
+
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .kpi-card {
+            background: linear-gradient(135deg, #1e2347 0%, #2a2f5a 100%);
+            padding: 25px;
+            border-radius: 15px;
+            border: 1px solid rgba(102, 126, 234, 0.3);
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.3);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .kpi-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+        }
+
+        .kpi-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 12px 35px rgba(102, 126, 234, 0.4);
+        }
+
+        .kpi-icon {
+            font-size: 3em;
+            margin-bottom: 10px;
+            opacity: 0.9;
+        }
+
+        .kpi-value {
+            font-size: 2.5em;
+            font-weight: bold;
+            color: #667eea;
+            margin: 10px 0;
+        }
+
+        .kpi-label {
+            font-size: 1em;
+            color: #b0b0b0;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .kpi-detail {
+            font-size: 0.9em;
+            color: #888;
+            margin-top: 10px;
+        }
+
+        /* Main Content Grid */
+        .content-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            padding: 0 40px 30px 40px;
+        }
+
+        .content-card {
+            background: linear-gradient(135deg, #1e2347 0%, #2a2f5a 100%);
+            border-radius: 15px;
+            padding: 25px;
+            border: 1px solid rgba(102, 126, 234, 0.3);
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.3);
+        }
+
+        .content-card h2 {
+            color: #667eea;
+            margin-bottom: 20px;
+            font-size: 1.5em;
+            border-bottom: 2px solid #667eea;
+            padding-bottom: 10px;
+        }
+
+        .full-width {
+            grid-column: 1 / -1;
+        }
+
+        /* Map Container */
+        #supply-chain-map {
+            height: 600px;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        /* Chart Containers */
+        .chart-container {
+            height: 400px;
+            width: 100%;
+        }
+
+        /* Stage Flow Visualization */
+        .stage-flow {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 20px;
+            margin: 20px 0;
+        }
+
+        .stage-card {
+            background: linear-gradient(135deg, #2a2f5a 0%, #1e2347 100%);
+            padding: 20px;
+            border-radius: 12px;
+            text-align: center;
+            border: 2px solid;
+            transition: all 0.3s ease;
+        }
+
+        .stage-card:hover {
+            transform: scale(1.05);
+            box-shadow: 0 10px 30px rgba(102, 126, 234, 0.3);
+        }
+
+        .stage-1 { border-color: #9C27B0; }
+        .stage-2 { border-color: #FF9800; }
+        .stage-3 { border-color: #2196F3; }
+        .stage-4 { border-color: #4CAF50; }
+
+        .stage-icon {
+            font-size: 3em;
+            margin-bottom: 10px;
+        }
+
+        .stage-title {
+            font-size: 1.1em;
+            font-weight: bold;
+            margin-bottom: 10px;
+            color: #667eea;
+        }
+
+        .stage-count {
+            font-size: 2em;
+            font-weight: bold;
+            margin: 10px 0;
+        }
+
+        /* Manufacturing Facilities Table */
+        .facility-grid {
+            display: grid;
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .facility-item {
+            background: rgba(102, 126, 234, 0.1);
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 4px solid #FF9800;
+            transition: all 0.3s ease;
+        }
+
+        .facility-item:hover {
+            background: rgba(102, 126, 234, 0.2);
+            transform: translateX(5px);
+        }
+
+        .facility-name {
+            font-weight: bold;
+            color: #FF9800;
+            font-size: 1.1em;
+            margin-bottom: 8px;
+        }
+
+        .facility-details {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 10px;
+            margin-top: 10px;
+            font-size: 0.9em;
+        }
+
+        .facility-detail {
+            color: #b0b0b0;
+        }
+
+        .facility-detail strong {
+            color: #e0e0e0;
+        }
+
+        /* Legend */
+        .map-legend {
+            background: rgba(30, 35, 71, 0.95);
+            padding: 15px;
+            border-radius: 10px;
+            border: 1px solid rgba(102, 126, 234, 0.5);
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+            max-width: 250px;
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.5);
+        }
+
+        .legend-title {
+            font-weight: bold;
+            margin-bottom: 12px;
+            color: #667eea;
+            font-size: 1.1em;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin: 8px 0;
+            font-size: 0.9em;
+        }
+
+        .legend-color {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            margin-right: 10px;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+        }
+
+        /* Risk Analysis */
+        .risk-matrix {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .risk-item {
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .risk-very-high {
+            background: linear-gradient(135deg, #b71c1c 0%, #d32f2f 100%);
+        }
+
+        .risk-high {
+            background: linear-gradient(135deg, #d32f2f 0%, #f44336 100%);
+        }
+
+        .risk-medium {
+            background: linear-gradient(135deg, #ef6c00 0%, #ff9800 100%);
+        }
+
+        .risk-low {
+            background: linear-gradient(135deg, #388e3c 0%, #4caf50 100%);
+        }
+
+        .risk-count {
+            font-size: 2.5em;
+            font-weight: bold;
+            margin: 10px 0;
+        }
+
+        .risk-label {
+            font-size: 0.9em;
+            opacity: 0.9;
+        }
+
+        /* Responsive Design */
+        @media (max-width: 1200px) {
+            .content-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .stage-flow {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        @media (max-width: 768px) {
+            .dashboard-header {
+                padding: 20px;
+            }
+
+            .header-title h1 {
+                font-size: 1.8em;
+            }
+
+            .kpi-section,
+            .content-grid {
+                padding: 20px;
+            }
+
+            .product-selector {
+                width: 100%;
+            }
+
+            .product-btn {
+                flex: 1;
+                min-width: 140px;
+            }
+
+            .stage-flow {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Custom Leaflet Popup */
+        .leaflet-popup-content-wrapper {
+            background: linear-gradient(135deg, #1e2347 0%, #2a2f5a 100%);
+            color: #e0e0e0;
+            border: 1px solid rgba(102, 126, 234, 0.5);
+            border-radius: 10px;
+        }
+
+        .leaflet-popup-content {
+            margin: 15px;
+        }
+
+        .popup-title {
+            font-weight: bold;
+            font-size: 1.1em;
+            color: #667eea;
+            margin-bottom: 10px;
+            border-bottom: 2px solid #667eea;
+            padding-bottom: 5px;
+        }
+
+        .popup-detail {
+            margin: 5px 0;
+            font-size: 0.9em;
+        }
+
+        .popup-detail strong {
+            color: #b0b0b0;
+        }
+
+        /* Loading Animation */
+        .loading {
+            text-align: center;
+            padding: 40px;
+            font-size: 1.2em;
+            color: #667eea;
+        }
+
+        .loading::after {
+            content: '...';
+            animation: loading 1.5s infinite;
+        }
+
+        @keyframes loading {
+            0%, 20% { content: '.'; }
+            40% { content: '..'; }
+            60%, 100% { content: '...'; }
+        }
+    </style>
+</head>
+<body>
+    <div class="dashboard-container">
+        <!-- Header -->
+        <div class="dashboard-header">
+            <div class="header-content">
+                <div class="header-title">
+                    <h1>🇲🇽 Mexico Supply Chain Analytics Dashboard</h1>
+                    <p>Comprehensive 4-Stage Supply Chain Coverage & Intelligence</p>
+                </div>
+                <div class="product-selector">
+                    <button class="product-btn active" data-product="automobile">🚗 Vehicles</button>
+                    <button class="product-btn" data-product="electronics">💻 Electronics</button>
+                    <button class="product-btn" data-product="aircraft">✈️ Aircraft</button>
+                    <button class="product-btn" data-product="medical">🏥 Medical</button>
+                    <button class="product-btn" data-product="avocados">🥑 Avocados</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- KPI Section -->
+        <div class="kpi-section">
+            <div class="kpi-grid" id="kpi-container">
+                <div class="loading">Loading KPIs</div>
+            </div>
+
+            <!-- 4-Stage Flow Visualization -->
+            <div class="content-card full-width">
+                <h2>Supply Chain Coverage - 4-Stage Flow</h2>
+                <div class="stage-flow" id="stage-flow">
+                    <div class="loading">Loading stages</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Content Grid -->
+        <div class="content-grid">
+            <!-- Global Supply Chain Map -->
+            <div class="content-card full-width">
+                <h2>🌍 Global Supply Chain Network</h2>
+                <div id="supply-chain-map"></div>
+            </div>
+
+            <!-- Export Distribution Chart -->
+            <div class="content-card">
+                <h2>📊 Export Market Distribution</h2>
+                <div id="export-chart" class="chart-container"></div>
+            </div>
+
+            <!-- Risk Analysis -->
+            <div class="content-card">
+                <h2>⚠️ Supply Risk Analysis</h2>
+                <div id="risk-chart" class="chart-container"></div>
+            </div>
+
+            <!-- Manufacturing Facilities -->
+            <div class="content-card full-width">
+                <h2>🏭 Manufacturing Gateways in Mexico</h2>
+                <div id="manufacturing-facilities" class="facility-grid">
+                    <div class="loading">Loading facilities</div>
+                </div>
+            </div>
+
+            <!-- Material Flow Sankey -->
+            <div class="content-card full-width">
+                <h2>🔄 Material Flow Analysis</h2>
+                <div id="sankey-chart" class="chart-container" style="height: 500px;"></div>
+            </div>
+
+            <!-- Distribution Hubs -->
+            <div class="content-card full-width">
+                <h2>📍 Distribution Hub Network</h2>
+                <div id="distribution-hubs" class="facility-grid">
+                    <div class="loading">Loading distribution hubs</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Supply chain data
+        const supplyChainData = {
+            "automobile": {
+                        "product": "Passenger Vehicles",
+                        "icon": "\ud83d\ude97",
+                        "materials": [
+                                    {
+                                                "name": "Steel (Iron Ore)",
+                                                "countries": [
+                                                            "Australia",
+                                                            "Brazil",
+                                                            "China"
+                                                ],
+                                                "role": "Vehicle body, chassis",
+                                                "processing": "Mining \u2192 Steelmaking \u2192 Rolling",
+                                                "risk": "Medium",
+                                                "criticality": "High",
+                                                "recyclability": "Recyclable",
+                                                "transport": "Sea + Rail"
+                                    },
+                                    {
+                                                "name": "Aluminum",
+                                                "countries": [
+                                                            "Australia",
+                                                            "China",
+                                                            "Russia"
+                                                ],
+                                                "role": "Lightweight body & engine parts",
+                                                "processing": "Bauxite \u2192 Alumina \u2192 Smelting",
+                                                "risk": "High",
+                                                "criticality": "High",
+                                                "recyclability": "Highly Recyclable",
+                                                "transport": "Sea + Rail"
+                                    },
+                                    {
+                                                "name": "Copper",
+                                                "countries": [
+                                                            "Chile",
+                                                            "Peru"
+                                                ],
+                                                "role": "Wiring, motors",
+                                                "processing": "Mining \u2192 Smelting \u2192 Refining",
+                                                "risk": "Medium",
+                                                "criticality": "High",
+                                                "recyclability": "Recyclable",
+                                                "transport": "Sea + Truck"
+                                    },
+                                    {
+                                                "name": "Rubber",
+                                                "countries": [
+                                                            "Thailand",
+                                                            "Vietnam"
+                                                ],
+                                                "role": "Tires, hoses",
+                                                "processing": "Latex extraction / Polymerization",
+                                                "risk": "Medium",
+                                                "criticality": "Medium",
+                                                "recyclability": "Partially Recyclable",
+                                                "transport": "Sea"
+                                    },
+                                    {
+                                                "name": "Lithium",
+                                                "countries": [
+                                                            "Australia",
+                                                            "Chile"
+                                                ],
+                                                "role": "EV batteries",
+                                                "processing": "Mining \u2192 Chemical refining",
+                                                "risk": "High",
+                                                "criticality": "High",
+                                                "recyclability": "Emerging",
+                                                "transport": "Sea"
+                                    }
+                        ],
+                        "manufacturingGateways": [
+                                    {
+                                                "city": "Aguascalientes, Mexico",
+                                                "lat": 21.8853,
+                                                "lon": -102.2916,
+                                                "facilities": [
+                                                            "Nissan Assembly",
+                                                            "Mercedes-Benz"
+                                                ],
+                                                "capacity": "500,000 units/year",
+                                                "specialization": "Luxury & Compact Vehicles",
+                                                "employees": 12000
+                                    },
+                                    {
+                                                "city": "Puebla, Mexico",
+                                                "lat": 19.0414,
+                                                "lon": -98.2063,
+                                                "facilities": [
+                                                            "VW Assembly",
+                                                            "Audi"
+                                                ],
+                                                "capacity": "450,000 units/year",
+                                                "specialization": "Premium Vehicles",
+                                                "employees": 15000
+                                    },
+                                    {
+                                                "city": "Queretaro, Mexico",
+                                                "lat": 20.5888,
+                                                "lon": -100.3899,
+                                                "facilities": [
+                                                            "BMW",
+                                                            "Mazda"
+                                                ],
+                                                "capacity": "300,000 units/year",
+                                                "specialization": "Premium & Sports",
+                                                "employees": 8000
+                                    },
+                                    {
+                                                "city": "Ciudad Juarez, Mexico",
+                                                "lat": 31.6904,
+                                                "lon": -106.4245,
+                                                "facilities": [
+                                                            "Foxconn EV",
+                                                            "Parts Assembly"
+                                                ],
+                                                "capacity": "200,000 units/year",
+                                                "specialization": "Electric Vehicles",
+                                                "employees": 6000
+                                    }
+                        ],
+                        "distributionHubs": [
+                                    {
+                                                "city": "Los Angeles, USA",
+                                                "lat": 34.0522,
+                                                "lon": -118.2437,
+                                                "type": "Port & Rail Hub",
+                                                "volume": 35
+                                    },
+                                    {
+                                                "city": "Houston, USA",
+                                                "lat": 29.7604,
+                                                "lon": -95.3698,
+                                                "type": "Port & Distribution",
+                                                "volume": 25
+                                    },
+                                    {
+                                                "city": "Chicago, USA",
+                                                "lat": 41.8781,
+                                                "lon": -87.6298,
+                                                "type": "Rail Distribution",
+                                                "volume": 15
+                                    },
+                                    {
+                                                "city": "Toronto, Canada",
+                                                "lat": 43.6532,
+                                                "lon": -79.3832,
+                                                "type": "Distribution Center",
+                                                "volume": 10
+                                    },
+                                    {
+                                                "city": "Hamburg, Germany",
+                                                "lat": 53.5511,
+                                                "lon": 9.9937,
+                                                "type": "European Port",
+                                                "volume": 8
+                                    }
+                        ],
+                        "exportDestinations": [
+                                    {
+                                                "country": "USA",
+                                                "lat": 37.0902,
+                                                "lon": -95.7129,
+                                                "percentage": 76,
+                                                "value": 52.0
+                                    },
+                                    {
+                                                "country": "Canada",
+                                                "lat": 56.1304,
+                                                "lon": -106.3468,
+                                                "percentage": 15,
+                                                "value": 10.2
+                                    },
+                                    {
+                                                "country": "Germany",
+                                                "lat": 51.1657,
+                                                "lon": 10.4515,
+                                                "percentage": 4,
+                                                "value": 2.7
+                                    },
+                                    {
+                                                "country": "China",
+                                                "lat": 35.8617,
+                                                "lon": 104.1954,
+                                                "percentage": 3,
+                                                "value": 2.0
+                                    },
+                                    {
+                                                "country": "Brazil",
+                                                "lat": -14.235,
+                                                "lon": -51.9253,
+                                                "percentage": 2,
+                                                "value": 1.4
+                                    }
+                        ]
+            },
+            "electronics": {
+                        "product": "Electronics (Laptops)",
+                        "icon": "\ud83d\udcbb",
+                        "materials": [
+                                    {
+                                                "name": "Silicon",
+                                                "countries": [
+                                                            "China",
+                                                            "USA"
+                                                ],
+                                                "role": "Semiconductors",
+                                                "processing": "Purification \u2192 Wafer fabrication",
+                                                "risk": "High",
+                                                "criticality": "Very High",
+                                                "recyclability": "Limited",
+                                                "transport": "Air + Sea"
+                                    },
+                                    {
+                                                "name": "Rare Earth Elements",
+                                                "countries": [
+                                                            "China"
+                                                ],
+                                                "role": "Magnets, components",
+                                                "processing": "Mining \u2192 Refining",
+                                                "risk": "Very High",
+                                                "criticality": "High",
+                                                "recyclability": "Low",
+                                                "transport": "Sea"
+                                    },
+                                    {
+                                                "name": "Gold",
+                                                "countries": [
+                                                            "China",
+                                                            "Australia"
+                                                ],
+                                                "role": "Contacts, plating",
+                                                "processing": "Mining \u2192 Refining",
+                                                "risk": "Medium",
+                                                "criticality": "High",
+                                                "recyclability": "High",
+                                                "transport": "Air"
+                                    },
+                                    {
+                                                "name": "Plastics (ABS/PC)",
+                                                "countries": [
+                                                            "Saudi Arabia",
+                                                            "USA"
+                                                ],
+                                                "role": "Casing & insulation",
+                                                "processing": "Petrochemical processing",
+                                                "risk": "Medium",
+                                                "criticality": "Medium",
+                                                "recyclability": "Medium",
+                                                "transport": "Sea"
+                                    }
+                        ],
+                        "manufacturingGateways": [
+                                    {
+                                                "city": "Guadalajara, Mexico",
+                                                "lat": 20.6597,
+                                                "lon": -103.3496,
+                                                "facilities": [
+                                                            "HP Assembly",
+                                                            "Intel",
+                                                            "IBM"
+                                                ],
+                                                "capacity": "15M units/year",
+                                                "specialization": "Laptops & Servers",
+                                                "employees": 25000
+                                    },
+                                    {
+                                                "city": "Tijuana, Mexico",
+                                                "lat": 32.5149,
+                                                "lon": -117.0382,
+                                                "facilities": [
+                                                            "Samsung",
+                                                            "Sony Electronics"
+                                                ],
+                                                "capacity": "12M units/year",
+                                                "specialization": "Consumer Electronics",
+                                                "employees": 18000
+                                    },
+                                    {
+                                                "city": "Ciudad Juarez, Mexico",
+                                                "lat": 31.6904,
+                                                "lon": -106.4245,
+                                                "facilities": [
+                                                            "Foxconn",
+                                                            "Flex Ltd"
+                                                ],
+                                                "capacity": "10M units/year",
+                                                "specialization": "Components & Assembly",
+                                                "employees": 22000
+                                    }
+                        ],
+                        "distributionHubs": [
+                                    {
+                                                "city": "Los Angeles, USA",
+                                                "lat": 34.0522,
+                                                "lon": -118.2437,
+                                                "type": "Air & Sea Port",
+                                                "volume": 45
+                                    },
+                                    {
+                                                "city": "Chicago, USA",
+                                                "lat": 41.8781,
+                                                "lon": -87.6298,
+                                                "type": "Air Distribution",
+                                                "volume": 20
+                                    },
+                                    {
+                                                "city": "New York, USA",
+                                                "lat": 40.7128,
+                                                "lon": -74.006,
+                                                "type": "Air & Sea Hub",
+                                                "volume": 15
+                                    },
+                                    {
+                                                "city": "Tokyo, Japan",
+                                                "lat": 35.6762,
+                                                "lon": 139.6503,
+                                                "type": "Asia-Pacific Hub",
+                                                "volume": 10
+                                    }
+                        ],
+                        "exportDestinations": [
+                                    {
+                                                "country": "USA",
+                                                "lat": 37.0902,
+                                                "lon": -95.7129,
+                                                "percentage": 82,
+                                                "value": 45.0
+                                    },
+                                    {
+                                                "country": "Canada",
+                                                "lat": 56.1304,
+                                                "lon": -106.3468,
+                                                "percentage": 6,
+                                                "value": 3.3
+                                    },
+                                    {
+                                                "country": "UK",
+                                                "lat": 55.3781,
+                                                "lon": -3.436,
+                                                "percentage": 4,
+                                                "value": 2.2
+                                    },
+                                    {
+                                                "country": "Germany",
+                                                "lat": 51.1657,
+                                                "lon": 10.4515,
+                                                "percentage": 3,
+                                                "value": 1.6
+                                    },
+                                    {
+                                                "country": "Japan",
+                                                "lat": 36.2048,
+                                                "lon": 138.2529,
+                                                "percentage": 3,
+                                                "value": 1.6
+                                    }
+                        ]
+            },
+            "aircraft": {
+                        "product": "Aircraft Engines & Parts",
+                        "icon": "\u2708\ufe0f",
+                        "materials": [
+                                    {
+                                                "name": "Titanium",
+                                                "countries": [
+                                                            "USA",
+                                                            "Japan"
+                                                ],
+                                                "role": "Turbine & engine parts",
+                                                "processing": "Ore \u2192 Sponge \u2192 Forging",
+                                                "risk": "High",
+                                                "criticality": "Very High",
+                                                "recyclability": "Low",
+                                                "transport": "Air"
+                                    },
+                                    {
+                                                "name": "Nickel Alloys",
+                                                "countries": [
+                                                            "Indonesia",
+                                                            "Canada"
+                                                ],
+                                                "role": "High-temp engine parts",
+                                                "processing": "Mining \u2192 Alloying",
+                                                "risk": "High",
+                                                "criticality": "High",
+                                                "recyclability": "Low",
+                                                "transport": "Sea + Air"
+                                    },
+                                    {
+                                                "name": "Carbon Fiber",
+                                                "countries": [
+                                                            "Japan",
+                                                            "USA"
+                                                ],
+                                                "role": "Composite structures",
+                                                "processing": "PAN \u2192 Fiber \u2192 Composite",
+                                                "risk": "Medium",
+                                                "criticality": "High",
+                                                "recyclability": "Low",
+                                                "transport": "Air"
+                                    }
+                        ],
+                        "manufacturingGateways": [
+                                    {
+                                                "city": "Queretaro, Mexico",
+                                                "lat": 20.5888,
+                                                "lon": -100.3899,
+                                                "facilities": [
+                                                            "Bombardier",
+                                                            "Safran",
+                                                            "GE Aviation"
+                                                ],
+                                                "capacity": "2,500 engines/year",
+                                                "specialization": "Engines & Avionics",
+                                                "employees": 5000
+                                    },
+                                    {
+                                                "city": "Mexicali, Mexico",
+                                                "lat": 32.6245,
+                                                "lon": -115.4523,
+                                                "facilities": [
+                                                            "Honeywell Aerospace",
+                                                            "UTC"
+                                                ],
+                                                "capacity": "Advanced Components",
+                                                "specialization": "Control Systems",
+                                                "employees": 3500
+                                    }
+                        ],
+                        "distributionHubs": [
+                                    {
+                                                "city": "Houston, USA",
+                                                "lat": 29.7604,
+                                                "lon": -95.3698,
+                                                "type": "Aerospace Hub",
+                                                "volume": 40
+                                    },
+                                    {
+                                                "city": "Los Angeles, USA",
+                                                "lat": 34.0522,
+                                                "lon": -118.2437,
+                                                "type": "Air Cargo",
+                                                "volume": 25
+                                    },
+                                    {
+                                                "city": "New York, USA",
+                                                "lat": 40.7128,
+                                                "lon": -74.006,
+                                                "type": "Air & Sea",
+                                                "volume": 20
+                                    },
+                                    {
+                                                "city": "Hamburg, Germany",
+                                                "lat": 53.5511,
+                                                "lon": 9.9937,
+                                                "type": "European Aerospace",
+                                                "volume": 15
+                                    }
+                        ],
+                        "exportDestinations": [
+                                    {
+                                                "country": "USA",
+                                                "lat": 37.0902,
+                                                "lon": -95.7129,
+                                                "percentage": 65,
+                                                "value": 8.7
+                                    },
+                                    {
+                                                "country": "France",
+                                                "lat": 46.2276,
+                                                "lon": 2.2137,
+                                                "percentage": 12,
+                                                "value": 1.6
+                                    },
+                                    {
+                                                "country": "Germany",
+                                                "lat": 51.1657,
+                                                "lon": 10.4515,
+                                                "percentage": 8,
+                                                "value": 1.1
+                                    },
+                                    {
+                                                "country": "UK",
+                                                "lat": 55.3781,
+                                                "lon": -3.436,
+                                                "percentage": 6,
+                                                "value": 0.8
+                                    },
+                                    {
+                                                "country": "Canada",
+                                                "lat": 56.1304,
+                                                "lon": -106.3468,
+                                                "percentage": 5,
+                                                "value": 0.67
+                                    }
+                        ]
+            },
+            "medical": {
+                        "product": "Medical Devices",
+                        "icon": "\ud83c\udfe5",
+                        "materials": [
+                                    {
+                                                "name": "Medical-grade Steel",
+                                                "countries": [
+                                                            "USA",
+                                                            "Germany"
+                                                ],
+                                                "role": "Implants & tools",
+                                                "processing": "Steelmaking \u2192 Precision machining",
+                                                "risk": "Low",
+                                                "criticality": "High",
+                                                "recyclability": "Medium",
+                                                "transport": "Air"
+                                    },
+                                    {
+                                                "name": "Medical Polymers (PEEK)",
+                                                "countries": [
+                                                            "USA",
+                                                            "Germany"
+                                                ],
+                                                "role": "Implants & housings",
+                                                "processing": "Polymer synthesis",
+                                                "risk": "Medium",
+                                                "criticality": "High",
+                                                "recyclability": "Low",
+                                                "transport": "Air"
+                                    },
+                                    {
+                                                "name": "Electronic Sensors",
+                                                "countries": [
+                                                            "Japan",
+                                                            "USA"
+                                                ],
+                                                "role": "Monitoring equipment",
+                                                "processing": "Semiconductor fabrication",
+                                                "risk": "High",
+                                                "criticality": "High",
+                                                "recyclability": "Low",
+                                                "transport": "Air"
+                                    }
+                        ],
+                        "manufacturingGateways": [
+                                    {
+                                                "city": "Tijuana, Mexico",
+                                                "lat": 32.5149,
+                                                "lon": -117.0382,
+                                                "facilities": [
+                                                            "Medtronic",
+                                                            "BD Medical",
+                                                            "Johnson & Johnson"
+                                                ],
+                                                "capacity": "Medical Device Cluster",
+                                                "specialization": "Surgical Instruments",
+                                                "employees": 35000
+                                    },
+                                    {
+                                                "city": "Ciudad Juarez, Mexico",
+                                                "lat": 31.6904,
+                                                "lon": -106.4245,
+                                                "facilities": [
+                                                            "Cardinal Health",
+                                                            "Abbott"
+                                                ],
+                                                "capacity": "Diagnostic Equipment",
+                                                "specialization": "Lab Equipment",
+                                                "employees": 12000
+                                    }
+                        ],
+                        "distributionHubs": [
+                                    {
+                                                "city": "Los Angeles, USA",
+                                                "lat": 34.0522,
+                                                "lon": -118.2437,
+                                                "type": "Medical Distribution",
+                                                "volume": 50
+                                    },
+                                    {
+                                                "city": "Houston, USA",
+                                                "lat": 29.7604,
+                                                "lon": -95.3698,
+                                                "type": "Medical Hub",
+                                                "volume": 30
+                                    },
+                                    {
+                                                "city": "Chicago, USA",
+                                                "lat": 41.8781,
+                                                "lon": -87.6298,
+                                                "type": "Medical Distribution",
+                                                "volume": 15
+                                    }
+                        ],
+                        "exportDestinations": [
+                                    {
+                                                "country": "USA",
+                                                "lat": 37.0902,
+                                                "lon": -95.7129,
+                                                "percentage": 88,
+                                                "value": 12.3
+                                    },
+                                    {
+                                                "country": "Canada",
+                                                "lat": 56.1304,
+                                                "lon": -106.3468,
+                                                "percentage": 4,
+                                                "value": 0.56
+                                    },
+                                    {
+                                                "country": "Germany",
+                                                "lat": 51.1657,
+                                                "lon": 10.4515,
+                                                "percentage": 3,
+                                                "value": 0.42
+                                    },
+                                    {
+                                                "country": "Netherlands",
+                                                "lat": 52.1326,
+                                                "lon": 5.2913,
+                                                "percentage": 2,
+                                                "value": 0.28
+                                    }
+                        ]
+            },
+            "avocados": {
+                        "product": "Avocados",
+                        "icon": "\ud83e\udd51",
+                        "materials": [
+                                    {
+                                                "name": "Fresh Avocados",
+                                                "countries": [
+                                                            "Mexico"
+                                                ],
+                                                "role": "Food product",
+                                                "processing": "Cultivation & harvesting",
+                                                "risk": "Medium",
+                                                "criticality": "High",
+                                                "recyclability": "Not Applicable",
+                                                "transport": "Refrigerated Truck"
+                                    },
+                                    {
+                                                "name": "Fertilizers (NPK)",
+                                                "countries": [
+                                                            "China",
+                                                            "Canada",
+                                                            "Russia"
+                                                ],
+                                                "role": "Crop yield enhancement",
+                                                "processing": "Chemical processing",
+                                                "risk": "High",
+                                                "criticality": "Medium",
+                                                "recyclability": "Not Applicable",
+                                                "transport": "Sea"
+                                    },
+                                    {
+                                                "name": "Packaging Materials",
+                                                "countries": [
+                                                            "Mexico",
+                                                            "USA"
+                                                ],
+                                                "role": "Export packaging",
+                                                "processing": "Paper & plastic processing",
+                                                "risk": "Low",
+                                                "criticality": "Medium",
+                                                "recyclability": "Recyclable",
+                                                "transport": "Truck"
+                                    }
+                        ],
+                        "manufacturingGateways": [
+                                    {
+                                                "city": "Uruapan, Michoacan",
+                                                "lat": 19.4203,
+                                                "lon": -102.0631,
+                                                "facilities": [
+                                                            "Avocado Packing Plants",
+                                                            "Quality Control"
+                                                ],
+                                                "capacity": "1.2M tons/year",
+                                                "specialization": "Fresh Produce Processing",
+                                                "employees": 8000
+                                    },
+                                    {
+                                                "city": "Jalisco, Mexico",
+                                                "lat": 20.6595,
+                                                "lon": -103.3494,
+                                                "facilities": [
+                                                            "Export Preparation Centers"
+                                                ],
+                                                "capacity": "400K tons/year",
+                                                "specialization": "Packaging & Distribution",
+                                                "employees": 3000
+                                    }
+                        ],
+                        "distributionHubs": [
+                                    {
+                                                "city": "Los Angeles, USA",
+                                                "lat": 34.0522,
+                                                "lon": -118.2437,
+                                                "type": "Fresh Produce Hub",
+                                                "volume": 45
+                                    },
+                                    {
+                                                "city": "Houston, USA",
+                                                "lat": 29.7604,
+                                                "lon": -95.3698,
+                                                "type": "Cold Storage Hub",
+                                                "volume": 25
+                                    },
+                                    {
+                                                "city": "Chicago, USA",
+                                                "lat": 41.8781,
+                                                "lon": -87.6298,
+                                                "type": "Distribution Center",
+                                                "volume": 15
+                                    },
+                                    {
+                                                "city": "Tokyo, Japan",
+                                                "lat": 35.6762,
+                                                "lon": 139.6503,
+                                                "type": "Asia Import Hub",
+                                                "volume": 4
+                                    }
+                        ],
+                        "exportDestinations": [
+                                    {
+                                                "country": "USA",
+                                                "lat": 37.0902,
+                                                "lon": -95.7129,
+                                                "percentage": 89,
+                                                "value": 2.9
+                                    },
+                                    {
+                                                "country": "Canada",
+                                                "lat": 56.1304,
+                                                "lon": -106.3468,
+                                                "percentage": 6,
+                                                "value": 0.195
+                                    },
+                                    {
+                                                "country": "Japan",
+                                                "lat": 36.2048,
+                                                "lon": 138.2529,
+                                                "percentage": 3,
+                                                "value": 0.097
+                                    },
+                                    {
+                                                "country": "UK",
+                                                "lat": 55.3781,
+                                                "lon": -3.436,
+                                                "percentage": 1,
+                                                "value": 0.032
+                                    }
+                        ]
+            }
+};
+
+        const countryCoords = {
+            "Australia": [
+                        -25.2744,
+                        133.7751
+            ],
+            "Brazil": [
+                        -14.235,
+                        -51.9253
+            ],
+            "China": [
+                        35.8617,
+                        104.1954
+            ],
+            "USA": [
+                        37.0902,
+                        -95.7129
+            ],
+            "Russia": [
+                        61.524,
+                        105.3188
+            ],
+            "Chile": [
+                        -35.6751,
+                        -71.543
+            ],
+            "Peru": [
+                        -9.19,
+                        -75.0152
+            ],
+            "Thailand": [
+                        15.87,
+                        100.9925
+            ],
+            "Vietnam": [
+                        14.0583,
+                        108.2772
+            ],
+            "Japan": [
+                        36.2048,
+                        138.2529
+            ],
+            "Saudi Arabia": [
+                        23.8859,
+                        45.0792
+            ],
+            "Indonesia": [
+                        -0.7893,
+                        113.9213
+            ],
+            "Canada": [
+                        56.1304,
+                        -106.3468
+            ],
+            "Germany": [
+                        51.1657,
+                        10.4515
+            ],
+            "UK": [
+                        55.3781,
+                        -3.436
+            ],
+            "France": [
+                        46.2276,
+                        2.2137
+            ],
+            "Netherlands": [
+                        52.1326,
+                        5.2913
+            ]
+};
+
+        let currentProduct = 'automobile';
+        let map = null;
+        let markersLayer = null;
+        let linesLayer = null;
+
+        // Initialize dashboard
+        function initDashboard() {
+            initMap();
+            updateDashboard();
+            setupEventListeners();
+        }
+
+        function setupEventListeners() {
+            document.querySelectorAll('.product-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    document.querySelectorAll('.product-btn').forEach(b => b.classList.remove('active'));
+                    e.target.classList.add('active');
+                    currentProduct = e.target.dataset.product;
+                    updateDashboard();
+                });
+            });
+        }
+
+        function initMap() {
+            map = L.map('supply-chain-map', {
+                center: [20, 0],
+                zoom: 2,
+                minZoom: 2,
+                maxZoom: 6,
+                worldCopyJump: true
+            });
+
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+                attribution: '© OpenStreetMap contributors, © CartoDB',
+                noWrap: false
+            }).addTo(map);
+
+            markersLayer = L.layerGroup().addTo(map);
+            linesLayer = L.layerGroup().addTo(map);
+        }
+
+        function updateDashboard() {
+            updateKPIs();
+            updateStageFlow();
+            updateMap();
+            updateCharts();
+            updateManufacturingFacilities();
+            updateDistributionHubs();
+        }
+
+        function updateKPIs() {
+            const data = supplyChainData[currentProduct];
+            const uniqueSuppliers = new Set();
+            data.materials.forEach(m => m.countries.forEach(c => uniqueSuppliers.add(c)));
+            
+            const totalEmployees = data.manufacturingGateways.reduce((sum, g) => sum + (g.employees || 0), 0);
+            const totalExportValue = data.exportDestinations.reduce((sum, d) => sum + d.value, 0);
+
+            const kpiHTML = `
+                <div class="kpi-card">
+                    <div class="kpi-icon">📦</div>
+                    <div class="kpi-value">${data.materials.length}</div>
+                    <div class="kpi-label">Key Materials</div>
+                    <div class="kpi-detail">From ${uniqueSuppliers.size} countries</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-icon">🏭</div>
+                    <div class="kpi-value">${data.manufacturingGateways.length}</div>
+                    <div class="kpi-label">Manufacturing Sites</div>
+                    <div class="kpi-detail">${totalEmployees.toLocaleString()} employees</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-icon">📍</div>
+                    <div class="kpi-value">${data.distributionHubs.length}</div>
+                    <div class="kpi-label">Distribution Hubs</div>
+                    <div class="kpi-detail">Global logistics network</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-icon">💰</div>
+                    <div class="kpi-value">$${totalExportValue.toFixed(1)}B</div>
+                    <div class="kpi-label">Total Export Value</div>
+                    <div class="kpi-detail">${data.exportDestinations.length} markets</div>
+                </div>
+            `;
+            document.getElementById('kpi-container').innerHTML = kpiHTML;
+        }
+
+        function updateStageFlow() {
+            const data = supplyChainData[currentProduct];
+            const uniqueSuppliers = new Set();
+            data.materials.forEach(m => m.countries.forEach(c => uniqueSuppliers.add(c)));
+
+            const stageHTML = `
+                <div class="stage-card stage-1">
+                    <div class="stage-icon">⛏️</div>
+                    <div class="stage-title">Raw Materials</div>
+                    <div class="stage-count">${uniqueSuppliers.size}</div>
+                    <div class="kpi-detail">Source Countries</div>
+                </div>
+                <div class="stage-card stage-2">
+                    <div class="stage-icon">🏭</div>
+                    <div class="stage-title">Manufacturing</div>
+                    <div class="stage-count">${data.manufacturingGateways.length}</div>
+                    <div class="kpi-detail">Mexican Facilities</div>
+                </div>
+                <div class="stage-card stage-3">
+                    <div class="stage-icon">📍</div>
+                    <div class="stage-title">Distribution</div>
+                    <div class="stage-count">${data.distributionHubs.length}</div>
+                    <div class="kpi-detail">Global Hubs</div>
+                </div>
+                <div class="stage-card stage-4">
+                    <div class="stage-icon">🛒</div>
+                    <div class="stage-title">Final Markets</div>
+                    <div class="stage-count">${data.exportDestinations.length}</div>
+                    <div class="kpi-detail">Export Destinations</div>
+                </div>
+            `;
+            document.getElementById('stage-flow').innerHTML = stageHTML;
+        }
+
+        function getRiskColor(risk) {
+            const colors = {
+                'Very High': '#b71c1c',
+                'High': '#f44336',
+                'Medium': '#ff9800',
+                'Low': '#4caf50'
+            };
+            return colors[risk] || '#9C27B0';
+        }
+
+        function updateMap() {
+            const data = supplyChainData[currentProduct];
+            markersLayer.clearLayers();
+            linesLayer.clearLayers();
+
+            const mexicoCoords = [23.6345, -102.5528];
+
+            // Stage 1: Raw Material Sources
+            const processedCountries = new Set();
+            data.materials.forEach((material) => {
+                material.countries.forEach(country => {
+                    if (countryCoords[country] && !processedCountries.has(country)) {
+                        processedCountries.add(country);
+                        const coords = countryCoords[country];
+
+                        const materialIcon = L.divIcon({
+                            html: `<div style="width: 28px; height: 28px; border-radius: 50%; background: ${getRiskColor(material.risk)}; border: 3px solid white; display: flex; align-items: center; justify-content: center; font-size: 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.3);">⛏️</div>`,
+                            className: '',
+                            iconSize: [28, 28],
+                            iconAnchor: [14, 14]
+                        });
+
+                        const marker = L.marker(coords, { icon: materialIcon }).addTo(markersLayer);
+                        
+                        const materialsFromCountry = data.materials.filter(m => m.countries.includes(country));
+                        
+                        marker.bindPopup(`
+                            <div class="popup-title">⛏️ STAGE 1: Raw Materials</div>
+                            <div class="popup-detail"><strong>Country:</strong> ${country}</div>
+                            <div class="popup-detail"><strong>Supplies:</strong></div>
+                            ${materialsFromCountry.map(m => `
+                                <div class="popup-detail" style="margin-left: 10px;">
+                                    • ${m.name}<br>
+                                    &nbsp;&nbsp;Risk: ${m.risk}
+                                </div>
+                            `).join('')}
+                        `);
+
+                        // Connect to nearest manufacturing gateway
+                        if (data.manufacturingGateways.length > 0) {
+                            const gateway = data.manufacturingGateways[0];
+                            L.polyline([coords, [gateway.lat, gateway.lon]], {
+                                color: '#9C27B0',
+                                weight: 2,
+                                opacity: 0.5,
+                                dashArray: '5, 5'
+                            }).addTo(linesLayer);
+                        }
+                    }
+                });
+            });
+
+            // Stage 2: Manufacturing Gateways
+            data.manufacturingGateways.forEach((gateway, idx) => {
+                const mfgIcon = L.divIcon({
+                    html: `<div style="width: 35px; height: 35px; border-radius: 50%; background: linear-gradient(135deg, #f57c00, #e65100); border: 3px solid #ff9800; display: flex; align-items: center; justify-content: center; font-size: 20px; box-shadow: 0 3px 10px rgba(0,0,0,0.4);">🏭</div>`,
+                    className: '',
+                    iconSize: [35, 35],
+                    iconAnchor: [17.5, 17.5]
+                });
+
+                const marker = L.marker([gateway.lat, gateway.lon], { icon: mfgIcon }).addTo(markersLayer);
+                marker.bindPopup(`
+                    <div class="popup-title">🏭 STAGE 2: Manufacturing</div>
+                    <div class="popup-detail"><strong>Location:</strong> ${gateway.city}</div>
+                    <div class="popup-detail"><strong>Facilities:</strong> ${gateway.facilities.join(', ')}</div>
+                    <div class="popup-detail"><strong>Capacity:</strong> ${gateway.capacity}</div>
+                    <div class="popup-detail"><strong>Employees:</strong> ${gateway.employees?.toLocaleString() || 'N/A'}</div>
+                `);
+
+                // Connect to distribution hubs
+                if (data.distributionHubs.length > 0 && idx === 0) {
+                    data.distributionHubs.forEach(hub => {
+                        L.polyline([[gateway.lat, gateway.lon], [hub.lat, hub.lon]], {
+                            color: '#FF9800',
+                            weight: 2.5,
+                            opacity: 0.6,
+                            dashArray: '8, 4'
+                        }).addTo(linesLayer);
+                    });
+                }
+            });
+
+            // Stage 3: Distribution Hubs
+            data.distributionHubs.forEach(hub => {
+                const distIcon = L.divIcon({
+                    html: `<div style="width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(135deg, #0288d1, #01579b); border: 3px solid #03a9f4; display: flex; align-items: center; justify-content: center; font-size: 18px; box-shadow: 0 3px 10px rgba(0,0,0,0.4);">📍</div>`,
+                    className: '',
+                    iconSize: [32, 32],
+                    iconAnchor: [16, 16]
+                });
+
+                const marker = L.marker([hub.lat, hub.lon], { icon: distIcon }).addTo(markersLayer);
+                marker.bindPopup(`
+                    <div class="popup-title">📍 STAGE 3: Distribution</div>
+                    <div class="popup-detail"><strong>Hub:</strong> ${hub.city}</div>
+                    <div class="popup-detail"><strong>Type:</strong> ${hub.type}</div>
+                    <div class="popup-detail"><strong>Volume:</strong> ${hub.volume}%</div>
+                `);
+
+                // Connect to final markets
+                data.exportDestinations.forEach(dest => {
+                    if (dest.lat && dest.lon) {
+                        const lineWeight = Math.max(2, Math.min(5, dest.percentage / 15));
+                        L.polyline([[hub.lat, hub.lon], [dest.lat, dest.lon]], {
+                            color: '#4CAF50',
+                            weight: lineWeight,
+                            opacity: 0.6,
+                            dashArray: '10, 5'
+                        }).addTo(linesLayer);
+                    }
+                });
+            });
+
+            // Stage 4: Final Markets
+            data.exportDestinations.forEach(dest => {
+                if (!processedCountries.has(dest.country)) {
+                    const exportIcon = L.divIcon({
+                        html: `<div style="width: 30px; height: 30px; border-radius: 50%; background: linear-gradient(135deg, #2e7d32, #1b5e20); border: 3px solid white; display: flex; align-items: center; justify-content: center; font-size: 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.3);">🛒</div>`,
+                        className: '',
+                        iconSize: [30, 30],
+                        iconAnchor: [15, 15]
+                    });
+
+                    const marker = L.marker([dest.lat, dest.lon], { icon: exportIcon }).addTo(markersLayer);
+                    marker.bindPopup(`
+                        <div class="popup-title">🛒 STAGE 4: Final Market</div>
+                        <div class="popup-detail"><strong>Country:</strong> ${dest.country}</div>
+                        <div class="popup-detail"><strong>Market Share:</strong> ${dest.percentage}%</div>
+                        <div class="popup-detail"><strong>Value:</strong> $${dest.value}B</div>
+                    `);
+                }
+            });
+
+            // Mexico central marker
+            const mexicoIcon = L.divIcon({
+                html: `<div style="width: 45px; height: 45px; border-radius: 50%; background: linear-gradient(135deg, #d32f2f, #c62828); border: 3px solid white; display: flex; align-items: center; justify-content: center; font-size: 25px; box-shadow: 0 4px 12px rgba(0,0,0,0.5); animation: pulse 2s infinite;">🇲🇽</div>`,
+                className: '',
+                iconSize: [45, 45],
+                iconAnchor: [22.5, 22.5]
+            });
+
+            L.marker(mexicoCoords, { icon: mexicoIcon }).addTo(markersLayer)
+                .bindPopup(`
+                    <div class="popup-title">🇲🇽 MEXICO - Supply Chain Hub</div>
+                    <div class="popup-detail"><strong>Product:</strong> ${data.product}</div>
+                    <div class="popup-detail"><strong>Manufacturing Sites:</strong> ${data.manufacturingGateways.length}</div>
+                    <div class="popup-detail"><strong>Distribution Hubs:</strong> ${data.distributionHubs.length}</div>
+                `);
+
+            // Fit bounds
+            setTimeout(() => {
+                const group = L.featureGroup([markersLayer]);
+                map.fitBounds(group.getBounds().pad(0.1));
+            }, 100);
+        }
+
+        function updateCharts() {
+            const data = supplyChainData[currentProduct];
+
+            // Export Distribution Chart
+            const exportTrace = {
+                values: data.exportDestinations.map(d => d.percentage),
+                labels: data.exportDestinations.map(d => d.country),
+                type: 'pie',
+                hole: 0.4,
+                marker: {
+                    colors: ['#667eea', '#764ba2', '#f093fb', '#4facfe', '#43e97b'],
+                    line: {
+                        color: '#1e2347',
+                        width: 2
+                    }
+                },
+                textinfo: 'label+percent',
+                textfont: {
+                    color: '#e0e0e0'
+                },
+                hovertemplate: '<b>%{label}</b><br>%{value}%<br>$$%{customdata}B<extra></extra>',
+                customdata: data.exportDestinations.map(d => d.value)
+            };
+
+            Plotly.newPlot('export-chart', [exportTrace], {
+                paper_bgcolor: 'transparent',
+                plot_bgcolor: 'transparent',
+                font: { color: '#e0e0e0' },
+                showlegend: true,
+                legend: {
+                    orientation: 'v',
+                    x: 1,
+                    y: 0.5,
+                    font: { color: '#e0e0e0' }
+                },
+                margin: { t: 20, b: 20, l: 20, r: 120 }
+            }, {responsive: true});
+
+            // Risk Analysis Chart
+            const riskCounts = {};
+            data.materials.forEach(m => {
+                riskCounts[m.risk] = (riskCounts[m.risk] || 0) + 1;
+            });
+
+            const riskTrace = {
+                x: Object.keys(riskCounts),
+                y: Object.values(riskCounts),
+                type: 'bar',
+                marker: {
+                    color: Object.keys(riskCounts).map(risk => getRiskColor(risk)),
+                    line: {
+                        color: '#1e2347',
+                        width: 2
+                    }
+                },
+                text: Object.values(riskCounts),
+                textposition: 'outside',
+                textfont: { color: '#e0e0e0', size: 16 },
+                hovertemplate: '<b>%{x}</b><br>Materials: %{y}<extra></extra>'
+            };
+
+            Plotly.newPlot('risk-chart', [riskTrace], {
+                paper_bgcolor: 'transparent',
+                plot_bgcolor: 'transparent',
+                font: { color: '#e0e0e0' },
+                xaxis: {
+                    title: 'Risk Level',
+                    gridcolor: '#2a2f5a',
+                    color: '#e0e0e0'
+                },
+                yaxis: {
+                    title: 'Number of Materials',
+                    gridcolor: '#2a2f5a',
+                    color: '#e0e0e0'
+                },
+                margin: { t: 20, b: 60, l: 60, r: 20 }
+            }, {responsive: true});
+
+            // Sankey Diagram for Material Flow
+            updateSankeyChart(data);
+        }
+
+        function updateSankeyChart(data) {
+            const nodes = [];
+            const links = [];
+            const nodeMap = {};
+            let nodeIndex = 0;
+
+            // Create nodes and links
+            const uniqueCountries = new Set();
+            data.materials.forEach(m => m.countries.forEach(c => uniqueCountries.add(c)));
+
+            // Source countries
+            uniqueCountries.forEach(country => {
+                nodeMap[country] = nodeIndex++;
+                nodes.push({ name: country });
+            });
+
+            // Materials
+            data.materials.forEach((material, idx) => {
+                const matName = material.name;
+                nodeMap[matName] = nodeIndex++;
+                nodes.push({ name: matName });
+
+                // Link countries to materials
+                material.countries.forEach(country => {
+                    links.push({
+                        source: nodeMap[country],
+                        target: nodeMap[matName],
+                        value: 1
+                    });
+                });
+            });
+
+            // Manufacturing node
+            nodeMap['Manufacturing'] = nodeIndex++;
+            nodes.push({ name: 'Manufacturing in Mexico' });
+
+            // Link materials to manufacturing
+            data.materials.forEach(material => {
+                links.push({
+                    source: nodeMap[material.name],
+                    target: nodeMap['Manufacturing'],
+                    value: 1
+                });
+            });
+
+            // Product node
+            nodeMap['Product'] = nodeIndex++;
+            nodes.push({ name: data.product });
+
+            links.push({
+                source: nodeMap['Manufacturing'],
+                target: nodeMap['Product'],
+                value: data.materials.length
+            });
+
+            // Export destinations
+            data.exportDestinations.forEach(dest => {
+                nodeMap[dest.country + '_market'] = nodeIndex++;
+                nodes.push({ name: dest.country + ' Market' });
+
+                links.push({
+                    source: nodeMap['Product'],
+                    target: nodeMap[dest.country + '_market'],
+                    value: dest.percentage
+                });
+            });
+
+            const sankeyData = {
+                type: 'sankey',
+                node: {
+                    pad: 15,
+                    thickness: 20,
+                    line: {
+                        color: '#1e2347',
+                        width: 1
+                    },
+                    label: nodes.map(n => n.name),
+                    color: nodes.map((n, i) => {
+                        if (i < uniqueCountries.size) return '#9C27B0';
+                        if (n.name.includes('Manufacturing')) return '#FF9800';
+                        if (n.name === data.product) return '#2196F3';
+                        if (n.name.includes('Market')) return '#4CAF50';
+                        return '#667eea';
+                    }),
+                    customdata: nodes.map(n => n.name),
+                    hovertemplate: '<b>%{customdata}</b><extra></extra>'
+                },
+                link: {
+                    source: links.map(l => l.source),
+                    target: links.map(l => l.target),
+                    value: links.map(l => l.value),
+                    color: links.map(() => 'rgba(102, 126, 234, 0.3)'),
+                    hovertemplate: 'Flow: %{value}<extra></extra>'
+                }
+            };
+
+            Plotly.newPlot('sankey-chart', [sankeyData], {
+                paper_bgcolor: 'transparent',
+                plot_bgcolor: 'transparent',
+                font: { color: '#e0e0e0', size: 10 },
+                margin: { t: 20, b: 20, l: 20, r: 20 }
+            }, {responsive: true});
+        }
+
+        function updateManufacturingFacilities() {
+            const data = supplyChainData[currentProduct];
+            
+            const html = data.manufacturingGateways.map(facility => `
+                <div class="facility-item">
+                    <div class="facility-name">${facility.city}</div>
+                    <div class="facility-details">
+                        <div class="facility-detail"><strong>Facilities:</strong> ${facility.facilities.join(', ')}</div>
+                        <div class="facility-detail"><strong>Capacity:</strong> ${facility.capacity}</div>
+                        <div class="facility-detail"><strong>Specialization:</strong> ${facility.specialization}</div>
+                        <div class="facility-detail"><strong>Employees:</strong> ${facility.employees?.toLocaleString() || 'N/A'}</div>
+                    </div>
+                </div>
+            `).join('');
+
+            document.getElementById('manufacturing-facilities').innerHTML = html;
+        }
+
+        function updateDistributionHubs() {
+            const data = supplyChainData[currentProduct];
+            
+            const html = data.distributionHubs.map(hub => `
+                <div class="facility-item" style="border-left-color: #2196F3;">
+                    <div class="facility-name" style="color: #2196F3;">${hub.city}</div>
+                    <div class="facility-details">
+                        <div class="facility-detail"><strong>Type:</strong> ${hub.type}</div>
+                        <div class="facility-detail"><strong>Volume:</strong> ${hub.volume}% of exports</div>
+                    </div>
+                </div>
+            `).join('');
+
+            document.getElementById('distribution-hubs').innerHTML = html;
+        }
+
+        // Initialize on page load
+        window.addEventListener('load', initDashboard);
+    </script>
+</body>
+</html>
